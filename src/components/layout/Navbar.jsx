@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useCart } from "../../context/CartContext";
+import { useCart } from "../../context/useCart";
 
 const Navbar = () => {
     const [menuOpen, setMenuOpen] = useState(false);
@@ -11,10 +11,9 @@ const Navbar = () => {
     };
 
     return (
-        <header className="relative z-50 border-b border-[#f2f0f0] bg-[#fbf6f2]">
+        <header className="fixed left-0 top-0 z-50 w-full border-b border-[#f2f0f0] bg-[#fbf6f2]">
             <div className="flex h-[10vh] items-center justify-between px-[4%]">
 
-                {/* Logo */}
                 <Link
                     to="/"
                     onClick={closeMenu}
@@ -23,7 +22,6 @@ const Navbar = () => {
                     Furniture
                 </Link>
 
-                {/* Desktop Navigation */}
                 <nav className="hidden items-center gap-[2.5rem] md:flex">
                     <ul className="flex items-center gap-[2.5rem]">
 
@@ -115,8 +113,8 @@ const Navbar = () => {
             {/* Mobile Menu */}
             <div
                 className={`overflow-hidden border-t border-[#f2f0f0] bg-[#fbf6f2] transition-all duration-300 md:hidden ${menuOpen
-                        ? "max-h-[350px] opacity-100"
-                        : "max-h-0 opacity-0"
+                    ? "max-h-[350px] opacity-100"
+                    : "max-h-0 opacity-0"
                     }`}
             >
                 <nav className="px-[4%] py-5">

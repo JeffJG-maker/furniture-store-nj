@@ -1,5 +1,13 @@
 import { Link } from "react-router-dom";
-import { useCart } from "../context/CartContext";
+import { useCart } from "../context/useCart";
+
+const formatPrice = (price) => {
+    return new Intl.NumberFormat("en-NG", {
+        style: "currency",
+        currency: "NGN",
+        maximumFractionDigits: 2,
+    }).format(price);
+};
 
 const Cart = () => {
     const {
@@ -46,7 +54,6 @@ const Cart = () => {
 
             <div className="grid grid-cols-1 gap-12 lg:grid-cols-[1fr_350px]">
 
-                {/* Cart Items */}
                 <div className="space-y-6">
                     {cartItems.map((item) => (
                         <div
@@ -70,7 +77,7 @@ const Cart = () => {
                                     </h2>
 
                                     <p className="mt-2 text-[#817c78]">
-                                        ${item.price}
+                                        {formatPrice(item.price)}
                                     </p>
                                 </div>
 
@@ -79,9 +86,13 @@ const Cart = () => {
                                         <button
                                             type="button"
                                             onClick={() =>
-                                                updateQuantity(item.id, item.quantity - 1)
+                                                updateQuantity(
+                                                    item.id,
+                                                    item.quantity - 1
+                                                )
                                             }
-                                            className="px-4 py-2 text-[#4d4b4a]"
+                                            disabled={item.quantity <= 1}
+                                            className="px-4 py-2 text-[#4d4b4a] disabled:opacity-40"
                                         >
                                             −
                                         </button>
@@ -93,9 +104,13 @@ const Cart = () => {
                                         <button
                                             type="button"
                                             onClick={() =>
-                                                updateQuantity(item.id, item.quantity + 1)
+                                                updateQuantity(
+                                                    item.id,
+                                                    item.quantity + 1
+                                                )
                                             }
-                                            className="px-4 py-2 text-[#4d4b4a]"
+                                            disabled={item.quantity >= item.stock}
+                                            className="px-4 py-2 text-[#4d4b4a] disabled:opacity-40"
                                         >
                                             +
                                         </button>
@@ -114,34 +129,37 @@ const Cart = () => {
                     ))}
                 </div>
 
-                {/* Summary */}
                 <div className="h-fit bg-[#f1ecea] p-7">
                     <h2 className="text-[1.4rem] font-normal text-[#4d4b4a]">
                         Order Summary
                     </h2>
 
                     <div className="mt-6 flex justify-between border-b border-[#ded8d4] pb-4 text-sm">
-                        <span className="text-[#817c78]">Subtotal</span>
+                        <span className="text-[#817c78]">
+                            Subtotal
+                        </span>
 
                         <span className="text-[#4d4b4a]">
-                            ${cartTotal.toFixed(2)}
+                            {formatPrice(cartTotal)}
                         </span>
                     </div>
 
                     <div className="mt-4 flex justify-between text-[1.1rem]">
-                        <span className="text-[#4d4b4a]">Total</span>
+                        <span className="text-[#4d4b4a]">
+                            Total
+                        </span>
 
                         <span className="text-[#4d4b4a]">
-                            ${cartTotal.toFixed(2)}
+                            {formatPrice(cartTotal)}
                         </span>
                     </div>
 
-                    <button
-                        type="button"
-                        className="mt-7 w-full bg-[#da7d37] px-6 py-4 text-sm text-white transition-colors duration-300 hover:bg-[#c96f2f]"
+                    <Link
+                        to="/checkout"
+                        className="mt-7 block w-full bg-[#da7d37] px-6 py-4 text-center text-sm text-white no-underline transition-colors duration-300 hover:bg-[#c96f2f]"
                     >
                         Proceed to Checkout
-                    </button>
+                    </Link>
                 </div>
 
             </div>

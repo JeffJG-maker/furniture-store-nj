@@ -31,7 +31,7 @@ const App = () => {
     <div className="min-h-screen bg-[#fbf6f2]">
       <Navbar />
 
-      <main>
+      <main className="pt-[10vh]">
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/shop" element={<Shop />} />

@@ -1,83 +1,26 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import useScrollReveal from "../hooks/useScrollReveal";
-import { useCart } from "../context/CartContext";
+import { useCart } from "../context/useCart"
 
-const products = [
-    {
-        id: 1,
-        name: "Modern Sofa",
-        price: 450,
-        category: "Sofas",
-        material: "Premium Fabric",
-        description:
-            "A beautifully designed modern sofa that combines comfort, simplicity and timeless style. Perfect for creating a warm and inviting living space.",
-        images: [
-            "/pictures/product1.jpeg",
-            "/pictures/product1.jpeg",
-            "/pictures/product1.jpeg",
-        ],
-    },
-    {
-        id: 2,
-        name: "Luxury Chair",
-        price: 280,
-        category: "Chairs",
-        material: "Premium Fabric",
-        description:
-            "A comfortable luxury chair designed with a clean and elegant appearance that complements both modern and classic interiors.",
-        images: [
-            "/pictures/product2.jpeg",
-            "/pictures/product2.jpeg",
-            "/pictures/product2.jpeg",
-        ],
-    },
-    {
-        id: 3,
-        name: "Wooden Table",
-        price: 520,
-        category: "Tables",
-        material: "Solid Wood",
-        description:
-            "A strong and beautifully crafted wooden table designed to bring natural warmth and functionality to your home.",
-        images: [
-            "/pictures/product3.jpeg",
-            "/pictures/product3.jpeg",
-            "/pictures/product3.jpeg",
-        ],
-    },
-    {
-        id: 4,
-        name: "Comfort Sofa",
-        price: 620,
-        category: "Sofas",
-        material: "Premium Fabric",
-        description:
-            "Designed for everyday comfort, this sofa combines a spacious seating experience with a refined modern aesthetic.",
-        images: [
-            "/pictures/product4.jpeg",
-            "/pictures/product4.jpeg",
-            "/pictures/product4.jpeg",
-        ],
-    },
-];
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
+const formatPrice = (price) => {
+    return new Intl.NumberFormat("en-NG", {
+        style: "currency",
+        currency: "NGN",
+        maximumFractionDigits: 2,
+    }).format(price);
+};
 
 const ProductDetails = () => {
     const { id } = useParams();
 
-    const product = products.find(
-        (item) => item.id === Number(id)
-    );
-
-    const [selectedImage, setSelectedImage] = useState(
-        product?.images[0]
-    );
-
-    const [selectedColor, setSelectedColor] = useState("Beige");
-    const [selectedMaterial, setSelectedMaterial] = useState(
-        product?.material || ""
-    );
+    const [product, setProduct] = useState(null);
+    const [selectedImage, setSelectedImage] = useState("");
     const [quantity, setQuantity] = useState(1);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
 
     const {
         elementRef: productRef,
@@ -91,12 +34,81 @@ const ProductDetails = () => {
 
     const { addToCart } = useCart();
 
-    if (!product) {
+    useEffect(() => {
+        const fetchProduct = async () => {
+            try {
+                setLoading(true);
+                setError("");
+                setProduct(null);
+
+                const response = await fetch(`${API_URL}/api/products/${id}`);
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        result.message || "Unable to retrieve product."
+                    );
+                }
+
+                setProduct(result.data);
+                setSelectedImage(result.data.image);
+                setQuantity(1);
+            } catch (error) {
+                setError(error.message || "Something went wrong.");
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        if (id) {
+            fetchProduct();
+        }
+    }, [id]);
+
+    const increaseQuantity = () => {
+        setQuantity((current) =>
+            current < product.stock ? current + 1 : current
+        );
+    };
+
+    const decreaseQuantity = () => {
+        setQuantity((current) => Math.max(1, current - 1));
+    };
+
+    const handleAddToCart = () => {
+        if (!product || product.stock < 1) return;
+
+        addToCart(
+            {
+                ...product,
+                id: product._id,
+            },
+            quantity
+        );
+    };
+
+    if (loading) {
+        return (
+            <section className="flex min-h-[70vh] flex-col items-center justify-center px-[4%] text-center">
+                <i className="fas fa-spinner fa-spin text-[2rem] text-[#da7d37]" />
+
+                <p className="mt-5 text-[#817c78]">
+                    Loading product details...
+                </p>
+            </section>
+        );
+    }
+
+    if (error || !product) {
         return (
             <section className="flex min-h-[70vh] flex-col items-center justify-center px-[4%] text-center">
                 <h1 className="text-[2rem] text-[#4d4b4a]">
                     Product Not Found
                 </h1>
+
+                <p className="mt-3 text-[#817c78]">
+                    {error || "The product you're looking for doesn't exist."}
+                </p>
 
                 <Link
                     to="/shop"
@@ -108,32 +120,25 @@ const ProductDetails = () => {
         );
     }
 
-    const increaseQuantity = () => {
-        setQuantity((current) => current + 1);
-    };
-
-    const decreaseQuantity = () => {
-        setQuantity((current) =>
-            current > 1 ? current - 1 : 1
-        );
-    };
+    const productImages = product.image ? [product.image] : [];
+    const outOfStock = product.stock < 1;
 
     return (
         <div className="bg-[#fbf6f2]">
 
-            {/* Product Area */}
             <section
                 ref={productRef}
                 className={`scroll-reveal ${productVisible ? "visible" : ""
                     } grid grid-cols-1 gap-12 px-[4%] py-16 lg:grid-cols-2`}
             >
 
-                {/* Gallery */}
                 <div>
                     <div className="relative h-[550px] overflow-hidden bg-white">
-                        <div className="absolute left-5 top-5 z-10 bg-[#da7d37] px-4 py-2 text-sm text-white">
-                            15% OFF
-                        </div>
+                        {outOfStock && (
+                            <div className="absolute left-5 top-5 z-10 bg-[#4d4b4a] px-4 py-2 text-sm text-white">
+                                Out of Stock
+                            </div>
+                        )}
 
                         <img
                             src={selectedImage}
@@ -143,7 +148,7 @@ const ProductDetails = () => {
                     </div>
 
                     <div className="mt-4 grid grid-cols-3 gap-4">
-                        {product.images.map((image, index) => (
+                        {productImages.map((image, index) => (
                             <button
                                 key={index}
                                 type="button"
@@ -163,7 +168,6 @@ const ProductDetails = () => {
                     </div>
                 </div>
 
-                {/* Product Information */}
                 <div className="flex flex-col justify-center">
                     <p className="text-sm uppercase tracking-[0.15em] text-[#da7d37]">
                         {product.category}
@@ -174,52 +178,26 @@ const ProductDetails = () => {
                     </h1>
 
                     <p className="mt-5 text-[1.5rem] text-[#4d4b4a]">
-                        ${product.price}
+                        {formatPrice(product.price)}
                     </p>
 
                     <p className="mt-6 max-w-[600px] text-[0.95rem] leading-8 text-[#817c78]">
                         {product.description}
                     </p>
 
-                    {/* Color */}
                     <div className="mt-8">
-                        <h3 className="mb-4 text-[0.95rem] text-[#4d4b4a]">
-                            Color: {selectedColor}
+                        <h3 className="mb-3 text-[0.95rem] text-[#4d4b4a]">
+                            Availability
                         </h3>
 
-                        <div className="flex gap-3">
-                            {["Beige", "Brown", "Grey"].map((color) => (
-                                <button
-                                    key={color}
-                                    type="button"
-                                    onClick={() => setSelectedColor(color)}
-                                    className={`border px-4 py-2 text-sm ${selectedColor === color
-                                        ? "border-[#da7d37] text-[#da7d37]"
-                                        : "border-[#ded8d4] text-[#817c78]"
-                                        }`}
-                                >
-                                    {color}
-                                </button>
-                            ))}
-                        </div>
+                        <p className={`text-sm ${outOfStock ? "text-red-600" : "text-[#817c78]"
+                            }`}>
+                            {outOfStock
+                                ? "Currently unavailable"
+                                : `${product.stock} items available`}
+                        </p>
                     </div>
 
-                    {/* Material */}
-                    <div className="mt-7">
-                        <h3 className="mb-4 text-[0.95rem] text-[#4d4b4a]">
-                            Material
-                        </h3>
-
-                        <button
-                            type="button"
-                            onClick={() => setSelectedMaterial(product.material)}
-                            className="border border-[#da7d37] px-5 py-2 text-sm text-[#da7d37]"
-                        >
-                            {selectedMaterial}
-                        </button>
-                    </div>
-
-                    {/* Quantity */}
                     <div className="mt-7">
                         <h3 className="mb-4 text-[0.95rem] text-[#4d4b4a]">
                             Quantity
@@ -229,7 +207,8 @@ const ProductDetails = () => {
                             <button
                                 type="button"
                                 onClick={decreaseQuantity}
-                                className="px-4 py-2 text-[#4d4b4a]"
+                                disabled={quantity <= 1}
+                                className="px-4 py-2 text-[#4d4b4a] disabled:opacity-40"
                             >
                                 −
                             </button>
@@ -241,35 +220,36 @@ const ProductDetails = () => {
                             <button
                                 type="button"
                                 onClick={increaseQuantity}
-                                className="px-4 py-2 text-[#4d4b4a]"
+                                disabled={quantity >= product.stock}
+                                className="px-4 py-2 text-[#4d4b4a] disabled:opacity-40"
                             >
                                 +
                             </button>
                         </div>
                     </div>
 
-                    {/* Buttons */}
                     <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                         <button
                             type="button"
-                            onClick={() => addToCart(product, quantity)}
-                            className="flex-1 bg-[#da7d37] px-7 py-4 text-sm text-white transition-colors duration-300 hover:bg-[#c96f2f]"
+                            onClick={handleAddToCart}
+                            disabled={outOfStock}
+                            className="flex-1 bg-[#da7d37] px-7 py-4 text-sm text-white transition-colors duration-300 hover:bg-[#c96f2f] disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                            Add to Cart
+                            {outOfStock ? "Out of Stock" : "Add to Cart"}
                         </button>
 
-                        <button
-                            type="button"
-                            className="flex-1 border border-[#da7d37] px-7 py-4 text-sm text-[#da7d37] transition-colors duration-300 hover:bg-[#da7d37] hover:text-white"
+                        <Link
+                            to="/cart"
+                            className="flex-1 border border-[#da7d37] px-7 py-4 text-center text-sm text-[#da7d37] no-underline transition-colors duration-300 hover:bg-[#da7d37] hover:text-white"
                         >
-                            Buy Now
-                        </button>
+                            View Cart
+                        </Link>
                     </div>
 
-                    {/* Services */}
                     <div className="mt-10 grid grid-cols-3 border-t border-[#e5dfdb] pt-7">
                         <div className="text-center">
                             <i className="fas fa-truck text-[#da7d37]" />
+
                             <p className="mt-2 text-[0.75rem] text-[#817c78]">
                                 Free Delivery
                             </p>
@@ -277,6 +257,7 @@ const ProductDetails = () => {
 
                         <div className="border-x border-[#e5dfdb] text-center">
                             <i className="fas fa-shield-alt text-[#da7d37]" />
+
                             <p className="mt-2 text-[0.75rem] text-[#817c78]">
                                 Quality Guaranteed
                             </p>
@@ -284,6 +265,7 @@ const ProductDetails = () => {
 
                         <div className="text-center">
                             <i className="fas fa-undo text-[#da7d37]" />
+
                             <p className="mt-2 text-[0.75rem] text-[#817c78]">
                                 Easy Returns
                             </p>
@@ -292,7 +274,6 @@ const ProductDetails = () => {
                 </div>
             </section>
 
-            {/* Description */}
             <section
                 ref={descriptionRef}
                 className={`scroll-reveal ${descriptionVisible ? "visible" : ""

@@ -1,22 +1,53 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useEffect, useState } from "react";
 
-const CartContext = createContext();
+export const CartContext = createContext();
+
+const CART_STORAGE_KEY = "jg-furniture-cart-v2";
+
+const getProductId = (product) => product._id || product.id;
+
+const getAvailableStock = (product) => {
+    const stock = Number(product.stock);
+
+    return Number.isFinite(stock) ? Math.max(0, stock) : Infinity;
+};
 
 export const CartProvider = ({ children }) => {
-    const [cartItems, setCartItems] = useState([]);
+    const [cartItems, setCartItems] = useState(() => {
+        try {
+            const savedCart = localStorage.getItem(CART_STORAGE_KEY);
+            return savedCart ? JSON.parse(savedCart) : [];
+        } catch {
+            return [];
+        }
+    });
+
+    useEffect(() => {
+        localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems));
+    }, [cartItems]);
 
     const addToCart = (product, quantity = 1) => {
+        const productId = getProductId(product);
+        const availableStock = getAvailableStock(product);
+
+        if (!productId || availableStock < 1 || quantity < 1) return;
+
         setCartItems((currentItems) => {
             const existingItem = currentItems.find(
-                (item) => item.id === product.id
+                (item) => getProductId(item) === productId
             );
 
             if (existingItem) {
                 return currentItems.map((item) =>
-                    item.id === product.id
+                    getProductId(item) === productId
                         ? {
                             ...item,
-                            quantity: item.quantity + quantity,
+                            ...product,
+                            id: productId,
+                            quantity: Math.min(
+                                item.quantity + quantity,
+                                availableStock
+                            ),
                         }
                         : item
                 );
@@ -26,7 +57,8 @@ export const CartProvider = ({ children }) => {
                 ...currentItems,
                 {
                     ...product,
-                    quantity,
+                    id: productId,
+                    quantity: Math.min(quantity, availableStock),
                 },
             ];
         });
@@ -34,23 +66,32 @@ export const CartProvider = ({ children }) => {
 
     const removeFromCart = (productId) => {
         setCartItems((currentItems) =>
-            currentItems.filter((item) => item.id !== productId)
+            currentItems.filter(
+                (item) => getProductId(item) !== productId
+            )
         );
     };
 
     const updateQuantity = (productId, quantity) => {
-        if (quantity < 1) return;
+        if (!Number.isInteger(quantity) || quantity < 1) return;
 
         setCartItems((currentItems) =>
             currentItems.map((item) =>
-                item.id === productId
+                getProductId(item) === productId
                     ? {
                         ...item,
-                        quantity,
+                        quantity: Math.min(
+                            quantity,
+                            getAvailableStock(item)
+                        ),
                     }
                     : item
             )
         );
+    };
+
+    const clearCart = () => {
+        setCartItems([]);
     };
 
     const cartCount = cartItems.reduce(
@@ -59,7 +100,7 @@ export const CartProvider = ({ children }) => {
     );
 
     const cartTotal = cartItems.reduce(
-        (total, item) => total + item.price * item.quantity,
+        (total, item) => total + Number(item.price) * item.quantity,
         0
     );
 
@@ -70,6 +111,7 @@ export const CartProvider = ({ children }) => {
                 addToCart,
                 removeFromCart,
                 updateQuantity,
+                clearCart,
                 cartCount,
                 cartTotal,
             }}
@@ -77,8 +119,4 @@ export const CartProvider = ({ children }) => {
             {children}
         </CartContext.Provider>
     );
-};
-
-export const useCart = () => {
-    return useContext(CartContext);
 };
